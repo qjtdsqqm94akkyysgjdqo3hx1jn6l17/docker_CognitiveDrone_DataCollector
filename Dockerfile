@@ -43,7 +43,7 @@ RUN apt-get update \
     python3-matplotlib \
     python3-lxml \
     python3-pygame \
-  && rm -rf /var/lib/apt/lists/*
+  && rm -vrf /var/lib/apt/lists/* /var/cache/
 
 # Python deps
 RUN sudo pip install PyYAML MAVProxy
@@ -65,8 +65,8 @@ RUN echo "source /opt/ros/noetic/setup.bash --extend" >> ~/.bashrc && \
 ENV NVIDIA_VISIBLE_DEVICES=all
 ENV NVIDIA_DRIVER_CAPABILITIES=graphics,utility,compute
 RUN if [[ -z "${USE_NVIDIA}" ]] ;\
-    then printf "export QT_GRAPHICSSYSTEsudo docker imagesM=native" >> /home/${UNAME}/.bashrc ;\
-    else echo "Native rendering support disabled" ;\
+      then printf "export QT_GRAPHICSSYSTEM=native" >> /home/${UNAME}/.bashrc ;\
+      else echo "Native rendering support disabled" ;\
     fi
 
 WORKDIR $HOME
