@@ -43,7 +43,7 @@ RUN apt-get update \
     python3-matplotlib \
     python3-lxml \
     python3-pygame \
-  && rm -vrf /var/lib/apt/lists/* /var/cache/
+  && rm -rf /var/lib/apt/lists/* /var/cache/
 
 # Python deps
 RUN sudo pip install PyYAML MAVProxy
@@ -56,10 +56,24 @@ ENV HOME=/home/$UNAME
 USER $UNAME
 
 # ROS vars
-RUN echo "source /opt/ros/noetic/setup.bash --extend" >> ~/.bashrc && \
-    echo "source /home/sim/ardupilot_docker/catkin_ws/devel/setup.bash --extend" >> ~/.bashrc && \
-    echo "source /home/sim/ardupilot/Tools/completion/completion.bash --extend" >> ~/.bashrc && \
-    echo "source /usr/share/gazebo-11/setup.bash --extend" >> ~/.bashrc
+RUN printf '%s\n' '' \
+  'source /opt/ros/noetic/setup.bash --extend' \
+  'source /home/sim/ardupilot_docker/catkin_ws/devel/setup.bash --extend' \
+  'source /home/sim/ardupilot/Tools/completion/completion.bash --extend' \
+  'source /usr/share/gazebo-11/setup.bash --extend' \
+  >> ~/.bashrc
+
+
+#  Build and install ardupilot_gazebo
+WORKDIR /tmp
+RUN git clone https://github.com/khancyr/ardupilot_gazebo \
+  && cd ardupilot_gazebo \
+  && mkdir build \
+  && cd build \
+  && cmake .. \
+  && make -j4 \
+  && sudo make install \
+  && cd .. && rm -rfd ardupilot_gazebo
 
 # Nvidia GPU vars
 ENV NVIDIA_VISIBLE_DEVICES=all
@@ -71,16 +85,32 @@ RUN if [[ -z "${USE_NVIDIA}" ]] ;\
 
 WORKDIR $HOME
 RUN wget https://raw.githubusercontent.com/mavlink/mavros/master/mavros/scripts/install_geographiclib_datasets.sh
-RUN chmod a+x install_geographiclib_datasets.sh
-RUN sudo ./install_geographiclib_datasets.sh
+RUN sudo bash ./install_geographiclib_datasets.sh
 
-RUN sudo usermod -a -G dialout $UNAME
+# install-prereqs-ubuntu.sh already do this
+# RUN sudo usermod -a -G dialout $UNAME
 
+# This is not very efficient :(
 WORKDIR $HOME
 RUN git clone https://github.com/ArduPilot/ardupilot.git
-RUN echo 'export PATH="$PATH:$HOME/.local/bin"' >> ~/.bashrc
+RUN sudo mkdir -p /var/cache/apt/archives/partial \
+  && cd ardupilot/ \
+  && USER=$UNAME bash Tools/environment_install/install-prereqs-ubuntu.sh -y \
+  && sudo rm -rf /var/lib/apt/lists/* /var/cache/
 
-# Add terminal commands
-RUN echo "alias copy_realsense_plugin='sudo cp /home/sim/ardupilot_docker/gazebo-realsense/gzrs/RealSensePlugin.hh /usr/include/gazebo-11/gazebo/plugins/'" >> ~/.bashrc && \
-    echo "alias run='roslaunch drone_sim launch_world.launch'" >> ~/.bashrc && \
-    echo "alias rec='roslaunch drone_sim record.launch'" >> ~/.bashrc
+# Symbolically (and blindly) link RealSensePlugin
+RUN sudo ln -s $HOME/ardupilot_docker/gazebo-realsense/gzrs/RealSensePlugin.hh /usr/include/gazebo-11/gazebo/plugins/
+
+# Add terminal commands & other variables
+RUN printf '%s\n' \
+  '' \
+  'export PATH="/usr/bin:$PATH:$HOME/.local/bin"' \
+  'export PATH=$PATH:$HOME/ardupilot/Tools/autotest' \
+  'export PATH=/usr/lib/ccache:$PATH' \
+  'export GAZEBO_MODEL_PATH=$GAZEBO_MODEL_PATH:/usr/share/gazebo-11/models' \
+  'export GAZEBO_RESOURCE_PATH=$GAZEBO_RESOURCE_PATH:/usr/share/gazebo-11/worlds' \
+  ''  \
+  "alias copy_realsense_plugin='sudo cp /home/sim/ardupilot_docker/gazebo-realsense/gzrs/RealSensePlugin.hh /usr/include/gazebo-11/gazebo/plugins/'" \
+  "alias run='roslaunch drone_sim launch_world.launch'" \
+  "alias rec='roslaunch drone_sim record.launch'" \
+  >> ~/.bashrc
