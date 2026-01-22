@@ -65,15 +65,15 @@ RUN printf '%s\n' '' \
 
 
 #  Build and install ardupilot_gazebo
-WORKDIR /tmp
+WORKDIR $HOME
 RUN git clone https://github.com/khancyr/ardupilot_gazebo \
   && cd ardupilot_gazebo \
   && mkdir build \
   && cd build \
   && cmake .. \
-  && make -j4 \
+  && make -j$(nproc) \
   && sudo make install \
-  && cd .. && rm -rfd ardupilot_gazebo
+  && cd .. && git clean -d -f -x
 
 # Nvidia GPU vars
 ENV NVIDIA_VISIBLE_DEVICES=all
@@ -107,7 +107,7 @@ RUN printf '%s\n' \
   'export PATH="/usr/bin:$PATH:$HOME/.local/bin"' \
   'export PATH=$PATH:$HOME/ardupilot/Tools/autotest' \
   'export PATH=/usr/lib/ccache:$PATH' \
-  'export GAZEBO_MODEL_PATH=$GAZEBO_MODEL_PATH:/usr/share/gazebo-11/models' \
+  'export GAZEBO_MODEL_PATH=$GAZEBO_MODEL_PATH:/usr/share/gazebo-11/models:$HOME/ardupilot_gazebo/models' \
   'export GAZEBO_RESOURCE_PATH=$GAZEBO_RESOURCE_PATH:/usr/share/gazebo-11/worlds' \
   ''  \
   "alias copy_realsense_plugin='sudo cp /home/sim/ardupilot_docker/gazebo-realsense/gzrs/RealSensePlugin.hh /usr/include/gazebo-11/gazebo/plugins/'" \
