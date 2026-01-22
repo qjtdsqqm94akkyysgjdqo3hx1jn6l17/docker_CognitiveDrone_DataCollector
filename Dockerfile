@@ -101,6 +101,9 @@ RUN sudo mkdir -p /var/cache/apt/archives/partial \
 # Symbolically (and blindly) link RealSensePlugin
 RUN sudo ln -s $HOME/ardupilot_docker/gazebo-realsense/gzrs/RealSensePlugin.hh /usr/include/gazebo-11/gazebo/plugins/
 
+# otherwise user can't access the models
+RUN sudo usermod -a -G root $UNAME
+
 # Add terminal commands & other variables
 RUN printf '%s\n' \
   '' \
